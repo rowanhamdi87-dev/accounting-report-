@@ -1,0 +1,912 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>التقارير اليومية</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0A0B0A">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;900&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
+<script src="https://unpkg.com/@supabase/supabase-js@2"></script>
+<style>
+  :root{
+    --ink:#FFFFFF;
+    --paper:#0A0B0A;
+    --panel:#151715;
+    --line:#2B2E2A;
+    --teal:#1E8577;
+    --teal-dk:#07100E;
+    --gold:#C9A227;
+    --gold-lt:#3A3016;
+    --danger:#E06A5A;
+    --muted:#B7BFB9;
+    --radius:10px;
+    --shadow:0 2px 14px rgba(0,0,0,0.35);
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    font-family:'Tajawal',sans-serif;
+    background:var(--paper);
+    color:var(--ink);
+    min-height:100vh;
+  }
+  .mono{font-family:'IBM Plex Mono',monospace;}
+  [dir="ltr"] body, .ltr{direction:ltr;}
+
+  /* ---------- layout shells ---------- */
+  .center-screen{
+    min-height:100vh;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    padding:24px;
+  }
+  .card{
+    background:var(--panel);
+    border:1px solid var(--line);
+    border-radius:var(--radius);
+    box-shadow:var(--shadow);
+    width:100%;
+    max-width:420px;
+    padding:36px 32px;
+  }
+  .brandmark{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    margin-bottom:28px;
+  }
+  .brandmark .dot{
+    width:10px;height:10px;border-radius:50%;
+    background:var(--gold);
+    flex-shrink:0;
+  }
+  .brandmark span{
+    font-weight:900;
+    font-size:15px;
+    letter-spacing:.5px;
+    color:var(--ink);
+  }
+  h1.title{
+    font-size:22px;
+    font-weight:900;
+    margin:0 0 6px;
+    color:var(--ink);
+  }
+  p.subtitle{
+    color:var(--muted);
+    font-size:14px;
+    margin:0 0 26px;
+    line-height:1.6;
+  }
+  .choice-grid{display:flex;flex-direction:column;gap:12px;}
+  .choice-btn{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    width:100%;
+    padding:16px 18px;
+    border:1.5px solid var(--line);
+    border-radius:var(--radius);
+    background:var(--panel);
+    cursor:pointer;
+    text-align:right;
+    font-family:inherit;
+    transition:border-color .15s, background .15s;
+  }
+  .choice-btn:hover{border-color:var(--teal);background:#1A1C19;}
+  .choice-btn b{font-size:15px;color:var(--ink);display:block;margin-bottom:3px;}
+  .choice-btn small{color:var(--muted);font-size:12.5px;}
+  .choice-btn .arrow{color:var(--gold);font-size:18px;}
+
+  label{
+    display:block;
+    font-size:13px;
+    font-weight:700;
+    color:var(--ink);
+    margin:16px 0 6px;
+  }
+  label:first-of-type{margin-top:0;}
+  input, select{
+    width:100%;
+    padding:12px 14px;
+    border:1.5px solid var(--line);
+    border-radius:8px;
+    font-family:inherit;
+    font-size:14px;
+    background:#101210;
+    color:var(--ink);
+    color-scheme:dark;
+  }
+  input:focus, select:focus{outline:2px solid var(--teal);outline-offset:1px;border-color:var(--teal);}
+  input::placeholder{color:#5C645F;}
+  .btn{
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
+    gap:8px;
+    padding:12px 20px;
+    border-radius:8px;
+    border:none;
+    font-family:inherit;
+    font-weight:700;
+    font-size:14px;
+    cursor:pointer;
+    transition:opacity .15s, transform .1s;
+  }
+  .btn:active{transform:scale(.98);}
+  .btn-primary{background:var(--teal);color:#fff;}
+  .btn-primary:hover{background:var(--teal-dk);}
+  .btn-block{width:100%;margin-top:22px;}
+  .btn-ghost{background:transparent;color:var(--ink);border:1.5px solid var(--line);}
+  .btn-danger{background:transparent;color:var(--danger);border:1.5px solid #4A2C27;padding:7px 12px;font-size:12.5px;}
+  .btn-danger:hover{background:#241715;}
+  .link-back{
+    display:inline-block;
+    margin-top:18px;
+    font-size:13px;
+    color:var(--muted);
+    cursor:pointer;
+    text-decoration:underline;
+  }
+  .error-box{
+    background:#241715;
+    border:1px solid #4A2C27;
+    color:var(--danger);
+    font-size:13px;
+    padding:10px 12px;
+    border-radius:8px;
+    margin-top:14px;
+    display:none;
+  }
+
+  /* ---------- app shell ---------- */
+  .app{display:none;min-height:100vh;}
+  .app.active{display:flex;}
+  .sidebar{
+    width:230px;
+    flex-shrink:0;
+    background:var(--teal-dk);
+    color:#EFE9D8;
+    padding:26px 18px;
+    display:flex;
+    flex-direction:column;
+  }
+  .side-logo{
+    display:flex;align-items:center;gap:10px;margin-bottom:30px;
+  }
+  .side-logo img{width:34px;height:34px;border-radius:7px;object-fit:cover;background:#fff;}
+  .side-logo .ph{width:34px;height:34px;border-radius:7px;background:var(--gold);display:flex;align-items:center;justify-content:center;font-weight:900;color:var(--teal-dk);flex-shrink:0;}
+  .side-logo b{font-size:14px;line-height:1.3;}
+  .nav-item{
+    display:flex;align-items:center;gap:10px;
+    padding:11px 12px;border-radius:8px;
+    cursor:pointer;font-size:14px;font-weight:500;
+    color:#C9D6D2;margin-bottom:4px;
+  }
+  .nav-item:hover{background:rgba(255,255,255,.06);}
+  .nav-item.active{background:var(--gold);color:var(--teal-dk);font-weight:700;}
+  .side-foot{margin-top:auto;padding-top:18px;border-top:1px solid rgba(255,255,255,.12);}
+  .who{font-size:12.5px;color:#9FB0AB;margin-bottom:10px;line-height:1.6;}
+  .who b{color:#EFE9D8;display:block;font-size:13.5px;}
+  .logout{font-size:12.5px;color:#E3B7A9;cursor:pointer;}
+
+  .main{flex:1;padding:32px 40px;max-width:1100px;}
+  .page{display:none;}
+  .page.active{display:block;}
+  .page-head{margin-bottom:26px;}
+  .page-head h2{font-size:22px;margin:0 0 4px;font-weight:900;}
+  .page-head p{color:var(--muted);font-size:13.5px;margin:0;}
+
+  .panel{
+    background:var(--panel);
+    border:1px solid var(--line);
+    border-radius:var(--radius);
+    box-shadow:var(--shadow);
+    padding:24px;
+    margin-bottom:20px;
+  }
+  .panel h3{font-size:15px;margin:0 0 16px;color:var(--ink);}
+  .form-row{display:grid;grid-template-columns:1fr 1fr 1fr auto;gap:12px;align-items:end;}
+  .form-row .full{grid-column:1/-1;}
+  @media(max-width:800px){.form-row{grid-template-columns:1fr;}}
+
+  table{width:100%;border-collapse:collapse;font-size:13.5px;}
+  th{
+    text-align:right;padding:10px 12px;
+    color:var(--muted);font-weight:700;font-size:12px;
+    border-bottom:1.5px solid var(--line);
+    text-transform:uppercase;letter-spacing:.4px;
+  }
+  td{padding:12px;border-bottom:1px solid #201F1B;}
+  tr:last-child td{border-bottom:none;}
+  .empty{text-align:center;padding:36px 12px;color:var(--muted);font-size:13.5px;}
+  .num{font-family:'IBM Plex Mono',monospace;}
+  .badge{
+    display:inline-block;padding:2px 9px;border-radius:20px;
+    font-size:11px;font-weight:700;background:var(--gold-lt);color:var(--gold);
+  }
+  .stat-row{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:20px;}
+  .stat{
+    background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);
+    padding:18px 20px;
+  }
+  .stat b{display:block;font-size:24px;font-family:'IBM Plex Mono',monospace;color:var(--ink);}
+  .stat span{font-size:12.5px;color:var(--muted);}
+  .settings-grid{display:grid;grid-template-columns:1fr 1fr;gap:20px;}
+  @media(max-width:800px){.settings-grid{grid-template-columns:1fr;}}
+  .logo-preview{
+    width:64px;height:64px;border-radius:10px;object-fit:cover;
+    border:1.5px solid var(--line);background:#101210;
+  }
+  .lang-toggle{display:flex;gap:8px;}
+  .lang-toggle button{
+    flex:1;padding:10px;border-radius:8px;border:1.5px solid var(--line);
+    background:#101210;cursor:pointer;font-family:inherit;font-weight:700;font-size:13px;color:var(--muted);
+  }
+  .lang-toggle button.active{background:var(--teal);border-color:var(--teal);color:#fff;}
+  .toast{
+    position:fixed;bottom:24px;left:50%;transform:translateX(-50%);
+    background:var(--teal);color:#fff;padding:12px 22px;border-radius:8px;
+    font-size:13.5px;font-weight:700;box-shadow:0 6px 20px rgba(0,0,0,.5);
+    opacity:0;pointer-events:none;transition:opacity .2s, transform .2s;
+    z-index:999;
+  }
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(-4px);}
+  .id-chip{
+    font-family:'IBM Plex Mono',monospace;background:var(--gold-lt);color:var(--gold);
+    padding:1px 8px;border-radius:5px;font-size:12px;font-weight:600;
+  }
+</style>
+</head>
+<body>
+
+<!-- ===================== AUTH SCREEN ===================== -->
+<div id="authScreen" class="center-screen">
+  <div class="card">
+    <div class="brandmark"><span class="dot"></span><span data-t="brand">التقارير اليومية</span></div>
+    <button class="btn btn-ghost btn-block" id="installBtnAuth" style="display:none;margin-bottom:18px" onclick="triggerInstall()" data-t="installBtn">⬇ تثبيت البرنامج</button>
+
+    <div id="authChoice">
+      <h1 class="title" data-t="welcomeTitle">أهلاً بيك</h1>
+      <p class="subtitle" data-t="welcomeSub">اختار الطريقة المناسبة عشان تدخل</p>
+      <div class="choice-grid">
+        <button class="choice-btn" onclick="showForm('create')">
+          <span><b data-t="newCompany">شركة جديدة</b><small data-t="newCompanySub">أول مرة؟ اعمل باسورد للشركة</small></span>
+          <span class="arrow">←</span>
+        </button>
+        <button class="choice-btn" onclick="showForm('join')">
+          <span><b data-t="haveCompany">أنا موظف بالفعل</b><small data-t="haveCompanySub">عندي باسورد الشركة</small></span>
+          <span class="arrow">←</span>
+        </button>
+      </div>
+    </div>
+
+    <div id="createForm" style="display:none">
+      <h1 class="title" data-t="createTitle">إنشاء شركة جديدة</h1>
+      <p class="subtitle" data-t="createSub">هتبقى أنت المدير المسؤول عن الشركة دي</p>
+      <label data-t="companyNameLbl">اسم الشركة</label>
+      <input id="c_companyName" type="text" placeholder="مثال: شركة الرواد للمحاسبة">
+      <label data-t="yourNameLbl">اسمك</label>
+      <input id="c_yourName" type="text" placeholder="اكتب اسمك">
+      <label data-t="newPassLbl">باسورد الشركة</label>
+      <input id="c_password" type="password" placeholder="اختار باسورد قوي">
+      <button class="btn btn-primary btn-block" onclick="createCompany()" id="c_submitBtn" data-t="createBtn">إنشاء الشركة</button>
+      <div class="error-box" id="c_error"></div>
+      <div class="link-back" onclick="showChoice()" data-t="back">رجوع</div>
+    </div>
+
+    <div id="joinForm" style="display:none">
+      <h1 class="title" data-t="joinTitle">دخول موظف</h1>
+      <p class="subtitle" data-t="joinSub">اكتب اسمك وباسورد الشركة اللي اداك مديرك</p>
+      <label data-t="empIdLbl">رقمك التعريفي (لو دخلت قبل كده)</label>
+      <input id="j_employeeNumber" type="text" placeholder="مثال: 3" inputmode="numeric">
+      <label data-t="yourNameLbl">اسمك</label>
+      <input id="j_yourName" type="text" placeholder="اكتب اسمك">
+      <label data-t="passLbl">باسورد الشركة</label>
+      <input id="j_password" type="password" placeholder="باسورد الشركة">
+      <button class="btn btn-primary btn-block" onclick="joinCompany()" id="j_submitBtn" data-t="joinBtn">دخول</button>
+      <div class="error-box" id="j_error"></div>
+      <div class="link-back" onclick="showChoice()" data-t="back">رجوع</div>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== APP SHELL ===================== -->
+<div id="app" class="app">
+  <div class="sidebar">
+    <div class="side-logo">
+      <img id="sideLogoImg" style="display:none">
+      <div class="ph" id="sideLogoPh">?</div>
+      <b id="sideCompanyName" data-t="brand">التقارير اليومية</b>
+    </div>
+    <div class="nav-item active" data-page="dashboard" onclick="goPage('dashboard')">
+      <span>📋</span><span data-t="navReports">التقارير</span>
+    </div>
+    <div class="nav-item" id="navEmployees" data-page="employees" onclick="goPage('employees')" style="display:none">
+      <span>👥</span><span data-t="navEmployees">الموظفين</span>
+    </div>
+    <div class="nav-item" data-page="settings" onclick="goPage('settings')">
+      <span>⚙️</span><span data-t="navSettings">الإعدادات</span>
+    </div>
+    <div class="side-foot">
+      <button class="btn btn-ghost btn-block" id="installBtn" style="display:none;margin-bottom:12px" onclick="triggerInstall()" data-t="installBtn">⬇ تثبيت البرنامج</button>
+      <div class="who"><b id="whoName">-</b><span id="whoId"></span><div style="margin-top:6px;font-size:11px;color:var(--muted)" data-t="idHint">احتفظ بالرقم ده عشان تدخل بيه المرة الجاية</div></div>
+      <div class="logout" onclick="logout()" data-t="logout">تسجيل خروج</div>
+    </div>
+  </div>
+
+  <div class="main">
+    <!-- ---- Reports page ---- -->
+    <div class="page active" id="page-dashboard">
+      <div class="page-head">
+        <h2 data-t="navReports">التقارير</h2>
+        <p data-t="reportsSub">سجّل تقريرك اليومي وشوف تقارير الفريق</p>
+      </div>
+
+      <div class="stat-row">
+        <div class="stat"><b id="statCount">0</b><span data-t="statCount">عدد التقارير</span></div>
+        <div class="stat"><b id="statSales">0</b><span data-t="statSales">إجمالي المبيعات</span></div>
+        <div class="stat"><b id="statTransfer">0</b><span data-t="statTransfer">إجمالي التحويلات</span></div>
+      </div>
+
+      <div class="panel">
+        <h3 data-t="addReport">إضافة تقرير جديد</h3>
+        <div class="form-row">
+          <div>
+            <label data-t="dateLbl">التاريخ</label>
+            <input type="date" id="r_date">
+          </div>
+          <div>
+            <label data-t="salesLbl">تكلفة المبيعات</label>
+            <input type="number" id="r_sales" placeholder="0.00">
+          </div>
+          <div>
+            <label data-t="transferLbl">تكلفة التحويلات</label>
+            <input type="number" id="r_transfer" placeholder="0.00">
+          </div>
+          <button class="btn btn-primary" onclick="addReport()" data-t="saveBtn">حفظ</button>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;">
+          <h3 style="margin:0" data-t="allReports">كل التقارير</h3>
+          <div style="display:flex;gap:10px;">
+            <button class="btn btn-danger" id="btnDeleteSelected" style="display:none" onclick="deleteSelectedReports()" data-t="deleteSelectedBtn">مسح المحدد</button>
+            <button class="btn btn-ghost" id="btnToggleEdit" onclick="toggleEditMode()" data-t="editBtn">تعديل</button>
+          </div>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th class="edit-col" style="display:none"><input type="checkbox" id="selectAllReports" onclick="toggleSelectAll(this)"></th>
+              <th data-t="colName">الاسم</th>
+              <th data-t="colDate">التاريخ</th>
+              <th data-t="colSales">تكلفة المبيعات</th>
+              <th data-t="colTransfer">تكلفة التحويلات</th>
+            </tr>
+          </thead>
+          <tbody id="reportsBody"></tbody>
+        </table>
+        <div class="empty" id="reportsEmpty" style="display:none" data-t="noReports">لسه مفيش تقارير</div>
+      </div>
+    </div>
+
+    <!-- ---- Employees page ---- -->
+    <div class="page" id="page-employees">
+      <div class="page-head">
+        <h2 data-t="navEmployees">الموظفين</h2>
+        <p data-t="employeesSub">الموظفين بيدخلوا بنفسهم بباسورد الشركة. تقدر تمسح أي موظف من هنا</p>
+      </div>
+      <div class="panel">
+        <table>
+          <thead>
+            <tr>
+              <th data-t="colId">الرقم التعريفي</th>
+              <th data-t="colName">الاسم</th>
+              <th data-t="colRole">الدور</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="employeesBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- ---- Settings page ---- -->
+    <div class="page" id="page-settings">
+      <div class="page-head">
+        <h2 data-t="navSettings">الإعدادات</h2>
+        <p data-t="settingsSub">بيانات الشركة، الشعار، واللغة</p>
+      </div>
+
+      <div class="settings-grid">
+        <div class="panel">
+          <h3 data-t="companyInfo">بيانات الشركة</h3>
+          <label data-t="companyNameLbl">اسم الشركة</label>
+          <input id="s_companyName" type="text">
+          <label data-t="emailLbl">البريد الإلكتروني</label>
+          <input id="s_email" type="email">
+          <label data-t="taxLbl">الرقم الضريبي</label>
+          <input id="s_tax" type="text">
+          <label data-t="phoneLbl">رقم الهاتف</label>
+          <input id="s_phone" type="text">
+          <button class="btn btn-primary btn-block" id="s_saveInfoBtn" onclick="saveCompanyInfo()" data-t="saveBtn">حفظ</button>
+        </div>
+
+        <div class="panel">
+          <h3 data-t="brandingLang">الشعار واللغة</h3>
+          <label data-t="logoLbl">شعار الشركة (رابط صورة)</label>
+          <div style="display:flex;gap:12px;align-items:center;">
+            <img class="logo-preview" id="s_logoPreview" style="display:none">
+            <input id="s_logoUrl" type="text" placeholder="https://...">
+          </div>
+          <button class="btn btn-ghost btn-block" id="s_saveLogoBtn" onclick="saveLogo()" style="margin-top:12px" data-t="saveLogoBtn">حفظ الشعار</button>
+
+          <label data-t="langLbl">اللغة</label>
+          <div class="lang-toggle">
+            <button id="langArBtn" onclick="setLanguage('ar')">العربية</button>
+            <button id="langEnBtn" onclick="setLanguage('en')">English</button>
+          </div>
+
+          <label data-t="empCountLbl">عدد الموظفين</label>
+          <input id="s_empCount" type="text" disabled>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* ============ CONFIG ============ */
+const SUPABASE_URL = "https://qcqxdrbmkkxtltbievzf.supabase.co";
+const SUPABASE_KEY = "sb_publishable_MCrtExOdsbb6XFCAWx1YTA_-wUXnTMC";
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+/* ============ i18n ============ */
+const DICT = {
+  ar: {
+    brand:"التقارير اليومية", welcomeTitle:"أهلاً بيك", welcomeSub:"اختار الطريقة المناسبة عشان تدخل",
+    newCompany:"شركة جديدة", newCompanySub:"أول مرة؟ اعمل باسورد للشركة",
+    haveCompany:"أنا موظف بالفعل", haveCompanySub:"عندي باسورد الشركة",
+    createTitle:"إنشاء شركة جديدة", createSub:"هتبقى أنت المدير المسؤول عن الشركة دي",
+    companyNameLbl:"اسم الشركة", yourNameLbl:"اسمك", newPassLbl:"باسورد الشركة", createBtn:"إنشاء الشركة",
+    back:"رجوع", joinTitle:"دخول موظف", joinSub:"اكتب اسمك وباسورد الشركة اللي اداك مديرك",
+    passLbl:"باسورد الشركة", joinBtn:"دخول", empIdLbl:"رقمك التعريفي (لو دخلت قبل كده)",
+    errEmpId:"الرقم التعريفي ده مش موجود في الشركة دي",
+    navReports:"التقارير", navEmployees:"الموظفين", navSettings:"الإعدادات", logout:"تسجيل خروج", idHint:"احتفظ بالرقم ده عشان تدخل بيه المرة الجاية",
+    reportsSub:"سجّل تقريرك اليومي وشوف تقارير الفريق",
+    statCount:"عدد التقارير", statSales:"إجمالي المبيعات", statTransfer:"إجمالي التحويلات",
+    addReport:"إضافة تقرير جديد", dateLbl:"التاريخ", salesLbl:"تكلفة المبيعات", transferLbl:"تكلفة التحويلات",
+    saveBtn:"حفظ", allReports:"كل التقارير", colName:"الاسم", colDate:"التاريخ", colSales:"تكلفة المبيعات",
+    colTransfer:"تكلفة التحويلات", noReports:"لسه مفيش تقارير",
+    editBtn:"تعديل", cancelEditBtn:"إلغاء", deleteSelectedBtn:"مسح المحدد", confirmDelete:"هتمسح {n} تقرير، متأكد؟",
+    selectFirst:"اختار تقرير واحد على الأقل",
+    employeesSub:"الموظفين بيدخلوا بنفسهم بباسورد الشركة. تقدر تمسح أي موظف من هنا",
+    colId:"الرقم التعريفي", colRole:"الدور", manager:"مدير", employee:"موظف", deleteBtn:"مسح",
+    settingsSub:"بيانات الشركة، الشعار، واللغة", companyInfo:"بيانات الشركة", emailLbl:"البريد الإلكتروني",
+    taxLbl:"الرقم الضريبي", phoneLbl:"رقم الهاتف", brandingLang:"الشعار واللغة", logoLbl:"شعار الشركة (رابط صورة)",
+    saveLogoBtn:"حفظ الشعار", langLbl:"اللغة", empCountLbl:"عدد الموظفين",
+    savedMsg:"تم الحفظ", deletedMsg:"تم مسح الموظف", reportsDeletedMsg:"تم مسح التقارير المحددة", errFill:"من فضلك املأ كل الحقول",
+    installBtn:"⬇ تثبيت البرنامج", installedMsg:"تم التثبيت بنجاح",
+    errPass:"باسورد غلط", errCreate:"حصلت مشكلة، حاول تاني", welcomeBack:"أهلاً"
+  },
+  en: {
+    brand:"Daily Reports", welcomeTitle:"Welcome", welcomeSub:"Choose how you'd like to continue",
+    newCompany:"New company", newCompanySub:"First time here? Set a company password",
+    haveCompany:"I'm already an employee", haveCompanySub:"I have the company password",
+    createTitle:"Create a new company", createSub:"You'll become the manager of this company",
+    companyNameLbl:"Company name", yourNameLbl:"Your name", newPassLbl:"Company password", createBtn:"Create company",
+    back:"Back", joinTitle:"Employee sign in", joinSub:"Enter your name and the company password your manager gave you",
+    passLbl:"Company password", joinBtn:"Sign in", empIdLbl:"Your ID (if you've signed in before)",
+    errEmpId:"That ID doesn't exist for this company",
+    navReports:"Reports", navEmployees:"Employees", navSettings:"Settings", logout:"Log out", idHint:"Save this number to sign in next time",
+    reportsSub:"Log your daily report and see the team's reports",
+    statCount:"Reports", statSales:"Total sales cost", statTransfer:"Total transfer cost",
+    addReport:"Add new report", dateLbl:"Date", salesLbl:"Sales cost", transferLbl:"Transfer cost",
+    saveBtn:"Save", allReports:"All reports", colName:"Name", colDate:"Date", colSales:"Sales cost",
+    colTransfer:"Transfer cost", noReports:"No reports yet",
+    editBtn:"Edit", cancelEditBtn:"Cancel", deleteSelectedBtn:"Delete selected", confirmDelete:"Delete {n} report(s)? This can't be undone.",
+    selectFirst:"Select at least one report",
+    employeesSub:"Employees join themselves using the company password. You can remove any employee here",
+    colId:"ID", colRole:"Role", manager:"Manager", employee:"Employee", deleteBtn:"Remove",
+    settingsSub:"Company info, logo, and language", companyInfo:"Company info", emailLbl:"Email",
+    taxLbl:"Tax number", phoneLbl:"Phone number", brandingLang:"Logo & language", logoLbl:"Company logo (image URL)",
+    saveLogoBtn:"Save logo", langLbl:"Language", empCountLbl:"Number of employees",
+    savedMsg:"Saved", deletedMsg:"Employee removed", reportsDeletedMsg:"Selected reports removed", errFill:"Please fill all fields",
+    installBtn:"⬇ Install app", installedMsg:"Installed successfully",
+    errPass:"Wrong password", errCreate:"Something went wrong, try again", welcomeBack:"Welcome"
+  }
+};
+let currentLang = "ar";
+
+function applyTranslations(){
+  document.querySelectorAll("[data-t]").forEach(el=>{
+    const key = el.getAttribute("data-t");
+    if(DICT[currentLang][key]) el.textContent = DICT[currentLang][key];
+  });
+  document.documentElement.lang = currentLang;
+  document.documentElement.dir = currentLang === "ar" ? "rtl" : "ltr";
+  document.getElementById("langArBtn").classList.toggle("active", currentLang==="ar");
+  document.getElementById("langEnBtn").classList.toggle("active", currentLang==="en");
+}
+
+/* ============ helpers ============ */
+function t(key){ return DICT[currentLang][key] || key; }
+function showToast(msg){
+  const el = document.getElementById("toast");
+  el.textContent = msg; el.classList.add("show");
+  setTimeout(()=>el.classList.remove("show"), 2200);
+}
+async function sha256(str){
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(str));
+  return Array.from(new Uint8Array(buf)).map(b=>b.toString(16).padStart(2,"0")).join("");
+}
+function showChoice(){
+  document.getElementById("authChoice").style.display="block";
+  document.getElementById("createForm").style.display="none";
+  document.getElementById("joinForm").style.display="none";
+}
+function showForm(which){
+  document.getElementById("authChoice").style.display="none";
+  document.getElementById("createForm").style.display = which==="create" ? "block":"none";
+  document.getElementById("joinForm").style.display = which==="join" ? "block":"none";
+}
+
+/* ============ session ============ */
+let session = JSON.parse(localStorage.getItem("dr_session") || "null");
+
+function saveSession(s){
+  session = s;
+  localStorage.setItem("dr_session", JSON.stringify(s));
+}
+function logout(){
+  localStorage.removeItem("dr_session");
+  session = null;
+  document.getElementById("app").classList.remove("active");
+  document.getElementById("authScreen").style.display = "flex";
+  showChoice();
+}
+
+/* ============ auth actions ============ */
+async function createCompany(){
+  const companyName = document.getElementById("c_companyName").value.trim();
+  const yourName = document.getElementById("c_yourName").value.trim();
+  const password = document.getElementById("c_password").value;
+  const errBox = document.getElementById("c_error");
+  errBox.style.display = "none";
+  if(!companyName || !yourName || !password){
+    errBox.textContent = t("errFill"); errBox.style.display="block"; return;
+  }
+  const btn = document.getElementById("c_submitBtn");
+  btn.disabled = true;
+  try{
+    const passHash = await sha256(password);
+    const { data: company, error: cErr } = await sb.from("companies")
+      .insert({ company_name: companyName, password: passHash, language: currentLang })
+      .select().single();
+    if(cErr) throw cErr;
+
+    const { data: emp, error: eErr } = await sb.from("employees")
+      .insert({ company_id: company.id, employee_number: 1, name: yourName, is_manager: true })
+      .select().single();
+    if(eErr) throw eErr;
+
+    saveSession({ company_id: company.id, employee_id: emp.id, name: emp.name, is_manager: true });
+    await enterApp();
+  }catch(e){
+    console.error(e);
+    errBox.textContent = t("errCreate"); errBox.style.display="block";
+  }finally{
+    btn.disabled = false;
+  }
+}
+
+async function joinCompany(){
+  const employeeNumber = document.getElementById("j_employeeNumber").value.trim();
+  const yourName = document.getElementById("j_yourName").value.trim();
+  const password = document.getElementById("j_password").value;
+  const errBox = document.getElementById("j_error");
+  errBox.style.display = "none";
+
+  if(!password || (!employeeNumber && !yourName)){
+    errBox.textContent = t("errFill"); errBox.style.display="block"; return;
+  }
+  const btn = document.getElementById("j_submitBtn");
+  btn.disabled = true;
+  try{
+    const passHash = await sha256(password);
+    const { data: company, error: cErr } = await sb.from("companies")
+      .select("*").eq("password", passHash).maybeSingle();
+    if(cErr) throw cErr;
+    if(!company){
+      errBox.textContent = t("errPass"); errBox.style.display="block"; return;
+    }
+
+    if(employeeNumber){
+      // returning employee: log back into the same existing account, don't create a new one
+      const { data: existing, error: fErr } = await sb.from("employees")
+        .select("*").eq("company_id", company.id).eq("employee_number", Number(employeeNumber)).maybeSingle();
+      if(fErr) throw fErr;
+      if(!existing){
+        errBox.textContent = t("errEmpId"); errBox.style.display="block"; return;
+      }
+      saveSession({ company_id: company.id, employee_id: existing.id, name: existing.name, is_manager: existing.is_manager });
+      await enterApp();
+      return;
+    }
+
+    const { data: maxRows } = await sb.from("employees")
+      .select("employee_number").eq("company_id", company.id)
+      .order("employee_number", { ascending:false }).limit(1);
+    const nextNum = (maxRows && maxRows.length) ? maxRows[0].employee_number + 1 : 1;
+
+    const { data: emp, error: eErr } = await sb.from("employees")
+      .insert({ company_id: company.id, employee_number: nextNum, name: yourName, is_manager: false })
+      .select().single();
+    if(eErr) throw eErr;
+
+    saveSession({ company_id: company.id, employee_id: emp.id, name: emp.name, is_manager: false });
+    await enterApp();
+  }catch(e){
+    console.error(e);
+    errBox.textContent = t("errCreate"); errBox.style.display="block";
+  }finally{
+    btn.disabled = false;
+  }
+}
+
+/* ============ app entry ============ */
+async function enterApp(){
+  const { data: employee, error: eErr } = await sb.from("employees")
+    .select("*").eq("id", session.employee_id).maybeSingle();
+  if(eErr || !employee){ logout(); return; }
+
+  const { data: company, error: cErr } = await sb.from("companies")
+    .select("*").eq("id", session.company_id).maybeSingle();
+  if(cErr || !company){ logout(); return; }
+
+  currentLang = company.language || "ar";
+  applyTranslations();
+
+  document.getElementById("authScreen").style.display = "none";
+  document.getElementById("app").classList.add("active");
+
+  document.getElementById("whoName").textContent = employee.name;
+  document.getElementById("whoId").innerHTML = `<span class="id-chip mono">#${employee.employee_number}</span>`;
+  document.getElementById("sideCompanyName").textContent = company.company_name || t("brand");
+  document.getElementById("navEmployees").style.display = employee.is_manager ? "flex" : "none";
+
+  if(company.logo_url){
+    document.getElementById("sideLogoImg").src = company.logo_url;
+    document.getElementById("sideLogoImg").style.display = "block";
+    document.getElementById("sideLogoPh").style.display = "none";
+  } else {
+    document.getElementById("sideLogoPh").textContent = (company.company_name||"?").charAt(0);
+  }
+
+  document.getElementById("r_date").value = new Date().toISOString().slice(0,10);
+
+  window._companyCache = company;
+  window._employeeCache = employee;
+
+  fillSettingsForm(company);
+  await loadReports();
+  if(employee.is_manager) await loadEmployees();
+}
+
+function goPage(name){
+  document.querySelectorAll(".page").forEach(p=>p.classList.remove("active"));
+  document.querySelectorAll(".nav-item").forEach(n=>n.classList.remove("active"));
+  document.getElementById("page-"+name).classList.add("active");
+  document.querySelector(`.nav-item[data-page="${name}"]`).classList.add("active");
+}
+
+/* ============ reports ============ */
+async function loadReports(){
+  const { data, error } = await sb.from("reports")
+    .select("*").eq("company_id", session.company_id)
+    .order("report_date", { ascending:false });
+  if(error){ console.error(error); return; }
+
+  const body = document.getElementById("reportsBody");
+  const empty = document.getElementById("reportsEmpty");
+  body.innerHTML = "";
+  let totalSales = 0, totalTransfer = 0;
+
+  if(!data.length){
+    empty.style.display = "block";
+  } else {
+    empty.style.display = "none";
+    data.forEach(r=>{
+      totalSales += Number(r.sales_cost)||0;
+      totalTransfer += Number(r.transfer_cost)||0;
+      const tr = document.createElement("tr");
+      tr.innerHTML = `
+        <td class="edit-col" style="display:${editMode?'table-cell':'none'}"><input type="checkbox" class="report-check" data-id="${r.id}"></td>
+        <td>${escapeHtml(r.employee_name)}</td>
+        <td class="mono">${r.report_date}</td>
+        <td class="num">${Number(r.sales_cost).toLocaleString()}</td>
+        <td class="num">${Number(r.transfer_cost).toLocaleString()}</td>`;
+      body.appendChild(tr);
+    });
+  }
+  document.getElementById("statCount").textContent = data.length;
+  document.getElementById("statSales").textContent = totalSales.toLocaleString();
+  document.getElementById("statTransfer").textContent = totalTransfer.toLocaleString();
+}
+
+let editMode = false;
+function toggleEditMode(){
+  editMode = !editMode;
+  document.querySelectorAll(".edit-col").forEach(el=>{
+    el.style.display = editMode ? (el.tagName === "TH" ? "table-cell" : "table-cell") : "none";
+  });
+  document.getElementById("btnToggleEdit").textContent = editMode ? t("cancelEditBtn") : t("editBtn");
+  document.getElementById("btnDeleteSelected").style.display = editMode ? "inline-flex" : "none";
+  if(!editMode) document.getElementById("selectAllReports").checked = false;
+  loadReports();
+}
+function toggleSelectAll(box){
+  document.querySelectorAll(".report-check").forEach(c=>c.checked = box.checked);
+}
+async function deleteSelectedReports(){
+  const ids = Array.from(document.querySelectorAll(".report-check:checked")).map(c=>c.getAttribute("data-id"));
+  if(!ids.length){ showToast(t("selectFirst")); return; }
+  if(!confirm(t("confirmDelete").replace("{n}", ids.length))) return;
+  const { error } = await sb.from("reports").delete().in("id", ids);
+  if(error){ console.error(error); showToast(t("errCreate")); return; }
+  showToast(t("reportsDeletedMsg"));
+  await loadReports();
+}
+
+async function addReport(){
+  const date = document.getElementById("r_date").value;
+  const sales = parseFloat(document.getElementById("r_sales").value) || 0;
+  const transfer = parseFloat(document.getElementById("r_transfer").value) || 0;
+  if(!date){ showToast(t("errFill")); return; }
+
+  const { error } = await sb.from("reports").insert({
+    company_id: session.company_id,
+    employee_id: session.employee_id,
+    employee_name: session.name,
+    report_date: date,
+    sales_cost: sales,
+    transfer_cost: transfer
+  });
+  if(error){ console.error(error); showToast(t("errCreate")); return; }
+
+  document.getElementById("r_sales").value = "";
+  document.getElementById("r_transfer").value = "";
+  showToast(t("savedMsg"));
+  await loadReports();
+}
+
+/* ============ employees ============ */
+async function loadEmployees(){
+  const { data, error } = await sb.from("employees")
+    .select("*").eq("company_id", session.company_id)
+    .order("employee_number", { ascending:true });
+  if(error){ console.error(error); return; }
+
+  const body = document.getElementById("employeesBody");
+  body.innerHTML = "";
+  data.forEach(emp=>{
+    const tr = document.createElement("tr");
+    tr.innerHTML = `
+      <td><span class="id-chip mono">#${emp.employee_number}</span></td>
+      <td>${escapeHtml(emp.name)}</td>
+      <td>${emp.is_manager ? `<span class="badge">${t("manager")}</span>` : t("employee")}</td>
+      <td style="text-align:left">${emp.is_manager ? "" : `<button class="btn btn-danger" onclick="deleteEmployee('${emp.id}')">${t("deleteBtn")}</button>`}</td>`;
+    body.appendChild(tr);
+  });
+  document.getElementById("s_empCount").value = data.length;
+}
+
+async function deleteEmployee(id){
+  const { error } = await sb.from("employees").delete().eq("id", id);
+  if(error){ console.error(error); showToast(t("errCreate")); return; }
+  showToast(t("deletedMsg"));
+  await loadEmployees();
+}
+
+/* ============ settings ============ */
+function fillSettingsForm(company){
+  document.getElementById("s_companyName").value = company.company_name || "";
+  document.getElementById("s_email").value = company.email || "";
+  document.getElementById("s_tax").value = company.tax_number || "";
+  document.getElementById("s_phone").value = company.phone || "";
+  document.getElementById("s_logoUrl").value = company.logo_url || "";
+  if(company.logo_url){
+    document.getElementById("s_logoPreview").src = company.logo_url;
+    document.getElementById("s_logoPreview").style.display = "inline-block";
+  }
+}
+
+async function saveCompanyInfo(){
+  const payload = {
+    company_name: document.getElementById("s_companyName").value.trim(),
+    email: document.getElementById("s_email").value.trim(),
+    tax_number: document.getElementById("s_tax").value.trim(),
+    phone: document.getElementById("s_phone").value.trim(),
+  };
+  const { error } = await sb.from("companies").update(payload).eq("id", session.company_id);
+  if(error){ console.error(error); showToast(t("errCreate")); return; }
+  document.getElementById("sideCompanyName").textContent = payload.company_name || t("brand");
+  showToast(t("savedMsg"));
+}
+
+async function saveLogo(){
+  const url = document.getElementById("s_logoUrl").value.trim();
+  const { error } = await sb.from("companies").update({ logo_url: url }).eq("id", session.company_id);
+  if(error){ console.error(error); showToast(t("errCreate")); return; }
+  if(url){
+    document.getElementById("s_logoPreview").src = url;
+    document.getElementById("s_logoPreview").style.display = "inline-block";
+    document.getElementById("sideLogoImg").src = url;
+    document.getElementById("sideLogoImg").style.display = "block";
+    document.getElementById("sideLogoPh").style.display = "none";
+  }
+  showToast(t("savedMsg"));
+}
+
+async function setLanguage(lang){
+  currentLang = lang;
+  applyTranslations();
+  if(session){
+    await sb.from("companies").update({ language: lang }).eq("id", session.company_id);
+    if(window._employeeCache) await enterApp();
+  }
+}
+
+/* ============ utils ============ */
+function escapeHtml(str){
+  const d = document.createElement("div");
+  d.textContent = str ?? "";
+  return d.innerHTML;
+}
+
+/* ============ PWA install ============ */
+let deferredInstallPrompt = null;
+window.addEventListener("beforeinstallprompt", (e) => {
+  e.preventDefault();
+  deferredInstallPrompt = e;
+  document.getElementById("installBtn").style.display = "block";
+  document.getElementById("installBtnAuth").style.display = "block";
+});
+window.addEventListener("appinstalled", () => {
+  document.getElementById("installBtn").style.display = "none";
+  document.getElementById("installBtnAuth").style.display = "none";
+  showToast(t("installedMsg"));
+});
+async function triggerInstall(){
+  if(!deferredInstallPrompt) return;
+  deferredInstallPrompt.prompt();
+  await deferredInstallPrompt.userChoice;
+  deferredInstallPrompt = null;
+  document.getElementById("installBtn").style.display = "none";
+  document.getElementById("installBtnAuth").style.display = "none";
+}
+if("serviceWorker" in navigator){
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("sw.js").catch((err) => console.error("SW registration failed", err));
+  });
+}
+
+/* ============ boot ============ */
+(async function boot(){
+  applyTranslations();
+  if(session && session.company_id && session.employee_id){
+    await enterApp();
+  }
+})();
+</script>
+</body>
+</html>
